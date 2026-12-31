@@ -90,7 +90,7 @@ function toast(text: string) {
 function updateHud() {
   hudDirty = false;
   $('score').textContent = game.score.toLocaleString('en-US');
-  $('best-label').textContent = match ? 'Wins (you – them)' : 'High score';
+  $('best-label').textContent = match ? 'Wins (you–them)' : 'High score';
   $('best').textContent = match ? `${match.wins} – ${match.losses}` : Math.max(best, game.score).toLocaleString('en-US');
   $('level').textContent = String(game.level);
   $('layers').textContent = String(game.layers);
@@ -125,7 +125,7 @@ function showScreen(s: Screen) {
   $('code').hidden = !s.code;
   $('code').textContent = s.code ?? '';
   $('join').hidden = !s.join;
-  $('help').hidden = !s.help;
+  $('help').hidden = $('touch-help').hidden = !s.help;
   $('buttons').replaceChildren(...s.buttons.map(([label, action], i) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -135,7 +135,7 @@ function showScreen(s: Screen) {
     return b;
   }));
   $('overlay').hidden = false;
-  setTimeout(() => { if (id === screenId) (s.join ? $('code-input') : document.getElementById('primary'))?.focus(); }, s.focusDelay ?? 0);
+  setTimeout(() => { if (id === screenId) (s.join && !touch ? $('code-input') : document.getElementById('primary'))?.focus(); }, s.focusDelay ?? 0);
 }
 function hideScreen() {
   screenId++;
@@ -230,6 +230,7 @@ function setVersus(on: boolean) {
   $('pause-key').hidden = on;
   $('leave-key').hidden = !on;
   $(on ? 'left' : 'right').append($('meter-panel'));
+  layout();
   if (on) rivalView ??= new View($<HTMLCanvasElement>('their-view'), true);
 }
 
@@ -440,7 +441,7 @@ function toggleMute() {
   store.set('tetris3d.muted', sound.muted ? '1' : '0');
   showMute();
 }
-function showMute() { $('mute').querySelector('b')!.textContent = sound.muted ? 'Unmute' : 'Mute'; }
+function showMute() { document.body.classList.toggle('muted', sound.muted); $('mute').querySelector('b')!.textContent = sound.muted ? 'Unmute' : 'Mute'; }
 
 // ---- 鍵盤：用 e.code 判斷，開著中文輸入法也能玩 ----
 const MOVES: Record<string, [number, number]> = {
@@ -466,18 +467,10 @@ function turnPiece(axis: Axis, dir: Dir) {
   if (game.rotate(axis, dir) && game.piece?.cells !== before) view.spun(axis, dir);
 }
 
-addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.altKey || e.metaKey || e.target instanceof HTMLInputElement) return;
-  if (e.code === 'KeyM' && !e.repeat) return toggleMute();
-  if (mode !== 'playing' || leaving) {
-    if (e.repeat) e.preventDefault();
-    else if (mode === 'paused' && (e.code === 'KeyP' || e.code === 'Escape')) play(false);
-    else if (leaving && e.code === 'Escape') { leaving = false; hideScreen(); }
-    return;
-  }
-  const code = e.code;
-  if (code.startsWith('Arrow') || code === 'Space') e.preventDefault();
-  if (e.repeat) return;
+/** 按下一個遊戲鍵；鍵盤與觸控按鈕共用 */
+function press(code: string) {
+  if (code === 'KeyM') return toggleMute();
+  if (mode !== 'playing' || leaving) return;
   held.add(code);
   if (code in MOVES) {
     repeatKey = code;
@@ -500,25 +493,87 @@ addEventListener('keydown', (e) => {
     case 'KeyP': return match ? toast('No pausing in versus') : pause();
     case 'Escape': return match ? askLeave() : pause();
   }
-});
-addEventListener('keyup', (e) => {
-  held.delete(e.code);
-  if (e.code === repeatKey) {
+}
+function release(code: string) {
+  held.delete(code);
+  if (code === repeatKey) {
     repeatKey = Object.keys(MOVES).find((k) => held.has(k)) ?? '';
     repeatTimer = REPEAT_DELAY;
   }
   game.softDrop = mode === 'playing' && SOFT.some((k) => held.has(k));
-});
+}
 
-// ---- 滑鼠：拖曳轉動視角，點兩下回到預設角度 ----
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.target instanceof HTMLInputElement) return;
+  if (mode === 'playing' && !leaving) {
+    if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+    if (!e.repeat) {
+      setTouch(false);
+      press(e.code);
+    }
+    return;
+  }
+  if (e.repeat) e.preventDefault();
+  else if (e.code === 'KeyM') toggleMute();
+  else if (mode === 'paused' && (e.code === 'KeyP' || e.code === 'Escape')) play(false);
+  else if (leaving && e.code === 'Escape') { leaving = false; hideScreen(); }
+});
+addEventListener('keyup', (e) => release(e.code));
+
+// ---- 觸控：手指碰到畫面就顯示按鈕，改用鍵盤時收起 ----
+let touch = false;
+function setTouch(on: boolean) {
+  if (touch === on) return;
+  touch = on;
+  document.body.classList.toggle('touch', on);
+  layout();
+}
+/** 量出面板與按鈕占掉的範圍，讓井顯示在剩下的空間 */
+function layout() {
+  if (!touch) return view.setInsets(null);
+  const box = (id: string) => $(id).getBoundingClientRect();
+  const left = box('left'), right = box('right');
+  const hud = Math.max(left.bottom, box('next-panel').bottom);
+  document.documentElement.style.setProperty('--hud', `${Math.round(hud)}px`);
+  const util = box('pad-util');
+  if (innerWidth > innerHeight) view.setInsets({ top: 14, bottom: 6, left: util.right + 4, right: innerWidth - Math.min(right.left, box('pad-turn').left) + 4 });
+  else view.setInsets({ top: hud + 6, bottom: innerHeight - box('pad-move').top + 6, left: util.right, right: match ? innerWidth - right.left : 8 });
+}
+for (const button of document.querySelectorAll<HTMLElement>('.pad button')) {
+  const code = button.dataset.key!;
+  button.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    button.setPointerCapture(e.pointerId);
+    button.classList.add('pressed');
+    press(code);
+  });
+  button.addEventListener('lostpointercapture', () => {
+    button.classList.remove('pressed');
+    release(code);
+  });
+  button.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') setTouch(true); }, true);
+addEventListener('resize', layout);
+
+// ---- 滑鼠或手指：拖曳轉動視角，點兩下回到預設角度 ----
 const canvas = $<HTMLCanvasElement>('view');
+let dragFrom = { id: -1, x: 0, y: 0 };
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || view.dragging) return;
   canvas.setPointerCapture(e.pointerId);
   view.dragging = true;
+  dragFrom = { id: e.pointerId, x: e.clientX, y: e.clientY };
 });
-canvas.addEventListener('pointermove', (e) => { if (view.dragging) view.drag(e.movementX, e.movementY); });
-canvas.addEventListener('lostpointercapture', () => { view.dragging = false; });
+// 自己算位移：觸控時有些手機瀏覽器不提供 movementX
+canvas.addEventListener('pointermove', (e) => {
+  if (!view.dragging || e.pointerId !== dragFrom.id) return;
+  view.drag(e.clientX - dragFrom.x, e.clientY - dragFrom.y);
+  dragFrom.x = e.clientX;
+  dragFrom.y = e.clientY;
+});
+canvas.addEventListener('lostpointercapture', (e) => { if (e.pointerId === dragFrom.id) view.dragging = false; });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('dblclick', () => view.resetView());
 
 // 單人會自動暫停；對戰不能暫停，只放開按住的鍵
@@ -588,6 +643,7 @@ setInterval(() => {
 }, 100);
 
 showMute();
+setTouch(matchMedia('(pointer: coarse)').matches);
 showTitle();
 requestAnimationFrame(frame);
 

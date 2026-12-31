@@ -59,6 +59,8 @@ interface Particle { p: THREE.Vector3; v: THREE.Vector3; life: number; color: TH
 
 export class View {
   topDown = false;
+  /** 觸控版面中被面板與按鈕占用的邊界（像素）；null 表示桌面版面 */
+  private insets: { top: number; right: number; bottom: number; left: number } | null = null;
   dragging = false;
   private yawGoal = DEFAULT_YAW;
   private pitchGoal = DEFAULT_PITCH;
@@ -185,16 +187,25 @@ export class View {
     this.scene.add(floor);
   }
 
+  setInsets(insets: View['insets']) {
+    this.insets = insets;
+    this.resize();
+  }
+
   resize() {
     const w = this.mini ? this.canvas.clientWidth : innerWidth;
     const h = this.mini ? this.canvas.clientHeight : innerHeight;
     if (!w || !h) return;
-    const ratio = Math.min(devicePixelRatio, 2);
+    const ratio = Math.min(devicePixelRatio, this.insets ? 1.5 : 2);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(ratio);
     this.composer.setSize(w, h);
     this.camera.aspect = w / h;
+    // 把井移到沒被按鈕遮住的區域中央
+    const i = this.insets;
+    if (i) this.camera.setViewOffset(w, h, (i.right - i.left) / 2, (i.bottom - i.top) / 2, w, h);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
   }
 
@@ -375,7 +386,9 @@ export class View {
     // 越接近俯視 t 越接近 1：鏡頭拉近，手上的方塊變透明才不會擋住落點
     const t = THREE.MathUtils.smoothstep(pitch, 1.05, 1.5);
     (this.active.material as THREE.ShaderMaterial).uniforms.alpha.value = 1 - t * 0.45;
-    const narrow = Math.max(1, (this.mini ? 0.6 : 1.25) / this.camera.aspect);
+    const narrow = this.insets
+      ? Math.max(innerHeight / Math.max(80, innerHeight - this.insets.top - this.insets.bottom), (0.68 * innerHeight) / Math.max(80, innerWidth - this.insets.left - this.insets.right))
+      : Math.max(1, (this.mini ? 0.6 : 1.25) / this.camera.aspect);
     const distance = THREE.MathUtils.lerp(27.5, 19.5, t) * narrow;
     const target = new THREE.Vector3(0, THREE.MathUtils.lerp(5.3, 6, t), 0);
     this.camera.position.set(

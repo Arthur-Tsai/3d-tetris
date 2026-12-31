@@ -49,3 +49,52 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 @media (max-width: 860px), (max-height: 760px) { .versus #meter-panel { display: none; } }
 @media (max-width: 860px) { .versus .right { width: 150px; } #their-view { height: 220px; } }
 @media (max-height: 640px) { #their-view { height: 240px; } }
+
+/* ---- 觸控：body.touch 由程式依裝置加上 ---- */
+.pad, #touch-help { display: none; }
+.touch { -webkit-touch-callout: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.touch #keys, .touch #help, .touch #meter-panel, .touch #held-panel kbd { display: none; }
+.touch #touch-help { display: grid; gap: 8px; margin-top: 20px; padding-left: 18px; text-align: left; font-size: 14px; color: #c0d2ea; }
+.touch #touch-help b { color: var(--cyan); font-weight: 600; }
+.touch .pad { --key: 52px; --l: calc(10px + env(safe-area-inset-left)); --r: calc(10px + env(safe-area-inset-right)); --b: calc(12px + env(safe-area-inset-bottom)); position: fixed; display: grid; gap: 5px; touch-action: none; }
+.pad button { width: 100%; height: 100%; padding: 0; display: grid; place-items: center; font-size: 14px; border-color: #38e1ff70; background: #0a1630c0; color: var(--cyan); touch-action: none; }
+.pad button:hover { box-shadow: none; }
+.pad button.pressed { background: #38e1ff; color: #04121c; }
+.pad svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.pad svg .head { stroke-width: 2.8; }
+#pad-move { left: var(--l); bottom: var(--b); grid: repeat(3, var(--key)) / repeat(3, var(--key)); }
+#pad-move .up { grid-area: 1 / 2; } #pad-move .left-key { grid-area: 2 / 1; } #pad-move .mid { grid-area: 2 / 2; border-color: #38e1ff30; } #pad-move .right-key { grid-area: 2 / 3; } #pad-move .down { grid-area: 3 / 2; }
+#pad-turn { right: var(--r); bottom: var(--b); grid: repeat(3, var(--key)) / repeat(3, var(--key)); }
+#pad-turn .drop { grid-column: span 2; background: #38e1ff30; font-size: 17px; }
+#pad-util { --key: 42px; left: var(--l); top: calc(var(--hud, 110px) + 8px); grid: repeat(3, var(--key)) / var(--key); }
+.duel, .versus .solo, .off, .muted .on { display: none; } .versus .duel, .muted .off { display: inline; }
+.touch .side { top: calc(8px + env(safe-area-inset-top)); gap: 6px; }
+.touch .panel { padding: 5px 8px; }
+.touch h2 { font-size: 11px; }
+.touch .stats { display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
+.touch .stats #score { grid-area: 2 / 1; } .touch .stats #best-label { grid-area: 1 / 2; } .touch .stats #best { grid-area: 2 / 2; }
+.touch .stats .pair { grid-column: 1 / -1; }
+.touch .stats p, .touch .stats .big { font-size: 17px; line-height: 1.25; margin-bottom: 2px; }
+.touch .left { left: calc(8px + env(safe-area-inset-left)); right: calc(100px + env(safe-area-inset-right)); width: auto; grid-template-columns: 78px 1fr; }
+.touch .right { right: calc(8px + env(safe-area-inset-right)); width: 86px; }
+.touch #opponent span { float: none; display: block; }
+.touch #their-view { height: 130px; }
+.touch #toast { font-size: 25px; top: 24%; }
+.touch #incoming { font-size: 18px; bottom: calc(190px + env(safe-area-inset-bottom)); }
+.touch .card { padding: 22px 20px; } .touch h1 { font-size: 30px; } .touch #overlay { place-items: safe center; }
+.touch #code { font-size: 44px; }
+@media (orientation: landscape) {
+  .touch .left { right: auto; width: 168px; grid-template-columns: 1fr; }
+  .touch .left #held-panel { display: grid; grid-template-columns: 1fr 56px; } .touch .right { width: 168px; }
+  .touch .right #next-panel { display: grid; grid-template-columns: 1fr 56px; }
+  .touch #opponent:not([hidden]) { display: grid; grid-template-columns: 1fr 88px; }
+  .touch #their-view { height: 84px; }
+  .touch .stats p, .touch .stats .big { font-size: 15px; line-height: 1.2; margin-bottom: 1px; }
+  .touch h2 { line-height: 1.35; }
+  .touch #pad-util { left: calc(184px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); }
+  .touch #incoming { bottom: 12px; }
+  .touch .card { padding: 14px 20px; } .touch #touch-help { margin-top: 12px; gap: 4px; }
+}
+@media (max-width: 350px) { .touch .pad { --key: 46px; } }
+@media (min-width: 700px) and (min-height: 700px) { .touch .pad { --key: 66px; } .touch #pad-util { --key: 50px; } }
+@media (orientation: landscape) and (max-height: 420px) { .touch .pad { --key: 46px; --b: calc(8px + env(safe-area-inset-bottom)); } .touch #pad-util { --key: 40px; } }

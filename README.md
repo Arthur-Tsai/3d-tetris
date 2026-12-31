@@ -1,6 +1,6 @@
 # 3D Tetris
 
-Play it at https://arthur-tsai.github.io/3d-tetris/ on a computer with a keyboard.
+Play it at https://arthur-tsai.github.io/3d-tetris/ with a keyboard, or on a phone or tablet with the on-screen buttons.
 
 Every push to `main` is tested and published there. `npm run build` also writes an offline copy, `3D Tetris.html`, to the parent folder.
 
