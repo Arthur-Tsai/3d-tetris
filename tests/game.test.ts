@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLEAR_TIME, FLAT, Game, HEIGHT, LOCK_DELAY, SHAPES, SIZE, fallInterval, rotateCells } from '../src/game';
+import { CLEAR_TIME, FLAT, Game, HEIGHT, LOCK_DELAY, SHAPES, SIZE, fallInterval, rotateCells, softInterval } from '../src/game';
 import type { Axis, Dir, GameEvent, PieceType, Vec } from '../src/game';
 import { screenAxis, screenToWorld } from '../src/view-math';
 
@@ -67,9 +67,18 @@ describe('移動與落下', () => {
     expect(g.piece!.pos[1]).toBe(y);
     g.update(0.11);
     expect(g.piece!.pos[1]).toBe(y - 1);
+  });
+  it('按住 Fast 是一格一格加速，不會瞬間落底', () => {
+    const g = new Game();
+    const y = g.piece!.pos[1];
+    g.update(1.45);
     g.softDrop = true;
-    g.update(0.1);
-    expect(g.piece!.pos[1]).toBeLessThanOrEqual(y - 2);
+    g.update(0.016);
+    expect(g.piece!.pos[1]).toBe(y - 1);
+    for (let t = 0; t < 0.9; t += 0.016) g.update(0.016);
+    expect(y - g.piece!.pos[1]).toBeGreaterThanOrEqual(3);
+    expect(y - g.piece!.pos[1]).toBeLessThanOrEqual(5);
+    for (let level = 1; level < 30; level++) expect(softInterval(level)).toBeLessThan(fallInterval(level));
   });
   it('落地後過了緩衝時間才固定', () => {
     const g = new Game();

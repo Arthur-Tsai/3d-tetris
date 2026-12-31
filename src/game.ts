@@ -57,6 +57,11 @@ export function fallInterval(level: number): number {
   return Math.max(0.2, 1.5 * Math.pow(0.85, level - 1));
 }
 
+/** 按住 Fast 時的間隔：目前速度的 5 倍，但不會快到看不清楚 */
+export function softInterval(level: number): number {
+  return Math.max(0.06, fallInterval(level) / 5);
+}
+
 // 旋轉卡住時依序嘗試的位移：先水平，再往上（貼地時轉成直立需要往上）。
 const KICKS: Vec[] = [
   [0, 0, 0],
@@ -266,8 +271,9 @@ export class Game {
       return;
     }
     const p = this.piece!;
-    const interval = this.softDrop ? Math.min(0.05, fallInterval(this.level)) : fallInterval(this.level);
-    this.fallTimer += dt;
+    const interval = this.softDrop ? softInterval(this.level) : fallInterval(this.level);
+    // 剛按下 Fast 時，之前累積的等待時間最多只算一格，否則會瞬間掉好幾格
+    this.fallTimer = Math.min(this.fallTimer, interval) + dt;
     while (this.dropDistance() > 0 && this.fallTimer >= interval) {
       this.fallTimer -= interval;
       p.pos = [p.pos[0], p.pos[1] - 1, p.pos[2]];
